@@ -1,0 +1,297 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup[figure]{labelsep=none}
+\setlength{\parskip}{4pt}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{\stretch{1}}
+
+  {\LARGE How Stiff Arteries, Narrow Vessels and a Weak Heart\\ Change Blood Pressure:\par}
+  \vspace{0.5cm}
+  {\large A Windkessel Model of the Arteries, Driven by the Left Ventricle\par}
+  \vspace{1.5cm}
+  {\large Hisham Kaki\par}
+  {\small Undergraduate in Mathematics\par}
+  \vspace{1cm}
+  {December 2026\par}
+
+  \vspace*{\stretch{2}}
+\end{titlepage}
+
+\begin{abstract}
+My model is a simplified representation of the left ventricle, pumping blood into the body's arteries and small vessels. I investigated how the left ventricle would provide different outputs, a PV loop and blood pressure, under different circumstances: stiff arteries, narrow vessels, and a weak heart. For each experiment I changed one thing: I halved the compliance of the big arteries, doubled the resistance of the small vessels, and halved the maximum elastance. In every case the cardiac output decreased, even when the heart itself was healthy. Narrow vessels did the most damage to blood pressure, drastically increasing it, a weak heart lowered it, and stiff arteries widened the pulse pressure.
+\end{abstract}
+
+
+% ------------------------------------------------------------------
+\section{Introduction}
+The heart only pumps blood into the arteries in bursts, during systole, which lasts about 0.3 seconds of each 0.8-second heartbeat. During diastole, the aortic valve is shut, yet the pressure only falls gradually and blood keeps flowing. The big arteries the heart pumps into are elastic, almost like rubber. They stretch to hold the blood pumped in during systole, and slowly squeeze it out through the small vessels during diastole, similar to how a stretched water balloon squeezes water out through a little hole as it returns to its original size. The model is called a Windkessel model, which is German for ``air chamber'' \cite{westerhof2009}. The name comes from old fire engines, where the firefighters pumped water in bursts but the water still came out in a stream, similar to how the heart pumps in bursts and the arteries keep the blood flowing.
+
+I built a model specifically for the left ventricle and the arteries it pumps into. I wanted to test how differently it would operate with stiff arteries, narrow vessels, and a weak heart, which are simplified versions of ageing, high blood pressure, and heart failure.
+% ------------------------------------------------------------------
+\clearpage
+\section{The model}
+
+\vspace{1cm}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/fig1_model.pdf}
+\caption{}
+\label{fig:model}
+\end{figure}
+In the model (Figure~\ref{fig:model}), blood flows from a filling side at fixed pressure, through
+the mitral valve into the ventricle, out through the aortic valve and a small entrance resistance
+$Z_c$ into the compliant large arteries, and drains through the small-vessel resistance $R$.
+\vspace{1cm}
+
+\paragraph{Arteries (3-element Windkessel).} Conservation of volume with a linear compliance $C$
+gives, for the pressure $P_C$ in the large arteries,
+\begin{equation}
+C\,\frac{dP_C}{dt} = Q_{av} - \frac{P_C}{R},
+\end{equation}
+where $Q_{av}$ is the flow through the aortic valve. The pressure at the aortic root, which is
+what is measured clinically, includes the drop across the characteristic impedance $Z_c$
+\cite{westerhof2009}:
+\begin{equation}
+P_{ao} = P_C + Z_c\,Q_{av}.
+\end{equation}
+
+
+\paragraph{Ventricle (time-varying elastance).} Following Suga \emph{et al.}\ \cite{suga}, the
+left-ventricular pressure is proportional to its volume above an unstressed volume $V_0$, with a
+stiffness $E(t)$ that rises and falls every beat:
+\begin{equation}
+P_{lv} = E(t)\,(V_{lv} - V_0), \qquad E(t) = E_{min} + (E_{max}-E_{min})\,a(t),
+\end{equation}
+where $a(t)\in[0,1]$ is a smooth activation that rises over $T_s = 0.3$\,s, falls over
+$T_r = 0.15$\,s and is zero for the rest of each $T = 0.8$\,s beat.
+
+\paragraph{Valves.} Both valves are ideal one-way resistors:
+\begin{equation}
+Q_{mv} = \frac{\max(P_{fill}-P_{lv},\,0)}{R_{mv}}, \qquad
+Q_{av} = \frac{\max(P_{lv}-P_C,\,0)}{R_{av}+Z_c}.
+\end{equation}
+The mitral valve is open only when $P_{lv} < P_{fill}$ and the aortic valve only when $P_{lv} > P_C$.
+
+\paragraph{State equations.} The ventricle volume obeys
+\begin{equation}
+\frac{dV_{lv}}{dt} = Q_{mv} - Q_{av}.
+\end{equation}
+Equations (1) and (5) are integrated with \texttt{scipy.integrate.solve\_ivp} \cite{scipy}
+(maximum step $5\times10^{-4}$\,s, 15 beats), and results are taken from the last, settled beat.
+Table~\ref{tab:params} lists the parameters, chosen in the range used by Simaan \emph{et al.}\
+\cite{simaan}.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{llll}
+\toprule
+Symbol & Meaning & Value & Units\\
+\midrule
+$E_{max}$, $E_{min}$ & ventricle stiffness, full squeeze / relaxed & 2.0, 0.06 & mmHg/mL\\
+$V_0$ & unstressed ventricle volume & 10 & mL\\
+$C$ & arterial compliance & 1.5 & mL/mmHg\\
+$R$ & small-vessel resistance & 1.0 & mmHg\,s/mL\\
+$Z_c$ & characteristic impedance & 0.05 & mmHg\,s/mL\\
+$R_{mv}$, $R_{av}$ & valve resistances & 0.005, 0.001 & mmHg\,s/mL\\
+$P_{fill}$ & filling pressure & 8 & mmHg\\
+\bottomrule
+\end{tabular}
+\caption{Baseline (healthy) parameters.}
+\label{tab:params}
+\end{table}
+
+% ------------------------------------------------------------------
+
+\section{Validation}
+Two exact results were derived by hand and used to check the code. Before adding the heart, the
+arteries were tested on their own, driven by a prescribed inflow (a fixed pulse of blood each beat).
+First, using the 2-element model ($Z_c = 0$), while no blood enters the arteries, equation (1) gives
+the exponential decay $P_C(t) = P_0 e^{-(t-t_0)/RC}$; the simulation matches it exactly
+(Figure~\ref{fig:exact_decay}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{paper/fig2_exact_decay.pdf}
+\caption{}
+\label{fig:exact_decay}
+\end{figure}
+
+Second, integrating (1) over one steady beat gives
+\begin{equation}
+\overline{P_{ao}} = (R + Z_c)\,\overline{Q},
+\end{equation}
+so the mean pressure depends only on resistance and mean flow, not on compliance. This held to
+within rounding in every case simulated. Adding $Z_c$ raises only the peak pressure, since it adds
+nothing while the valve is closed (Figure~\ref{fig:nozzle}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{paper/fig3_nozzle.pdf}
+\caption{}
+\label{fig:nozzle}
+\end{figure}
+
+With baseline parameters, the full model gives an aortic pressure of 127/75\,mmHg, a stroke volume
+of 75\,mL and a cardiac output of 5.6\,L/min, within about 10\% of typical adult values
+(120/80\,mmHg, 5\,L/min). Figure~\ref{fig:heartbeat} shows one healthy heartbeat, and the
+pressure--volume loop has the four expected phases (Figure~\ref{fig:pv_loop}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{paper/fig4_heartbeat.pdf}
+\caption{}
+\label{fig:heartbeat}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{paper/fig5_pv_loop.pdf}
+\caption{}
+\label{fig:pv_loop}
+\end{figure}
+The pressure–volume (PV) loop in Figure~\ref{fig:pv_loop} plots the ventricle's pressure against its volume, tracing once round anticlockwise over one beat. At the bottom, the mitral valve is open and blood flows in at low pressure, so the volume rises. Both valves then shut and the ventricle squeezes, so the pressure rises while the volume stays the same. Once the ventricle's pressure rises past the arteries', the aortic valve opens and the blood gets pushed out, so the volume drops. Both valves shut again and the muscle relaxes, so the pressure drops while the volume stays the same. The width of the loop is the stroke volume, and the height is how much pressure the heart builds.
+
+\vspace{50cm}
+% ------------------------------------------------------------------
+
+\section{Experiments and results}
+Each experiment changes one parameter from its healthy value, with the others held fixed.
+For each, a prediction was made by hand before simulating. The results are listed in
+Table~\ref{tab:results}.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lccccc}
+\toprule
+Case & Change & Pressure & Mean & SV & CO\\
+ & & (mmHg) & (mmHg) & (mL) & (L/min)\\
+\midrule
+Healthy & -- & 127/75 & 98.6 & 75 & 5.64\\
+Stiff arteries & $C$: 1.5 $\to$ 0.75 & 130/56 & 92.7 & 71 & 5.30\\
+Narrow vessels & $R$: 1.0 $\to$ 2.0 & 165/123 & 141.2 & 55 & 4.14\\
+Weak heart & $E_{max}$: 2.0 $\to$ 1.0 & 87/52 & 67.3 & 51 & 3.85\\
+\bottomrule
+\end{tabular}
+\caption{Results from the last simulated beat. Pressure: systolic/diastolic. SV: stroke volume; CO: cardiac output.}
+\label{tab:results}
+\end{table}
+
+Figure~\ref{fig:pressure_cases} shows the aortic pressure over one beat for all four cases,
+and Figure~\ref{fig:pv_cases} shows their pressure--volume loops.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{paper/fig6_pressure_cases.pdf}
+\caption{}
+\label{fig:pressure_cases}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{paper/fig7_pv_loops_cases.pdf}
+\caption{}
+\label{fig:pv_cases}
+\end{figure}
+
+Figure~\ref{fig:bp_range} compares the systolic and diastolic pressure of each case, and
+Figure~\ref{fig:cardiac_output} compares their cardiac output.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{paper/fig8_bp_range.pdf}
+\caption{}
+\label{fig:bp_range}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{paper/fig9_cardiac_output.pdf}
+\caption{}
+\label{fig:cardiac_output}
+\end{figure}
+
+
+\section{Discussion}
+\subsection{Stiff arteries}
+I predicted that stiffer arteries would make the systolic pressure higher and the diastolic pressure lower. The stiff walls barely stretch, so when the blood enters, the pressure rises much higher. Between beats, the stiff arteries can't store much blood, so they drain faster and the pressure drops lower before the next beat. I also predicted that the mean would stay the same, because C does not appear in the formula for the mean.
+
+I was correct that the systolic and diastolic pressure would move further apart, but I didn't expect how lopsided it was: the systolic pressure only rose slightly (+3, from 127 to 130), while the diastolic pressure fell noticeably ($-$19, from 75 to 56). I was wrong about the mean staying the same: it fell from 98.6 to 92.7, because cardiac output dropped from 5.64 to 5.30\,L/min.
+
+When the arteries are stiffer, the pressure inside them rises faster as blood enters. So the arteries' pressure catches up with the ventricle's pressure faster, and the aortic valve shuts earlier. This means the ventricle can't push out as much blood each beat.
+
+My prediction assumed the flow would stay the same, so since C does not appear in the formula mean $= (R + Z_c)\times$ flow, the mean would not change. But the heart's output depends on the arteries it pumps into: stiffer arteries made it pump less, so the flow dropped and the mean dropped with it.
+
+\subsection{Narrow vessels}
+I predicted that for narrow vessels the mean pressure would roughly double to about 190, because mean pressure $= (R + Z_c)\times$ flow and narrow vessels double R, assuming the flow stayed the same. I also predicted that the heart would pump more blood, like squeezing a water bottle with much higher pressure pushes more water out.
+
+The mean did rise, from 98.6 to 141.2, but not as much as the 190 I predicted. And the heart pumped less, not more: the stroke volume fell from 75 to 55\,mL, and the cardiac output fell from 5.64 to 4.14\,L/min.
+
+When the vessels are narrow, the resistance is increased, so blood drains at a slower rate and the arteries stay at a higher pressure. In turn, the ventricle has to build up to an even higher pressure to exceed the pressure of the arteries before the aortic valve can open, which makes the valve open later. Because the arteries already have a high pressure, when the ventricle's pressure falls back down it dips below the arteries' pressure sooner, so the aortic valve shuts earlier. This results in less blood leaving each beat.
+
+I predicted that the mean would be about 190, roughly double the healthy mean, but it ended up being 141. My prediction assumed the flow would stay the same, but the decreased blood flow dragged the mean down. When I envisioned the high-pressure water bottle, I assumed the pressure would help the water escape. In truth, the high pressure was in the arteries, outside the heart, so it did not help more blood leave the heart: it worked against it, and less blood left each beat.
+
+\subsection{Weak heart}
+I predicted that since the heart is weaker, it would struggle to pump blood effectively, leading to less blood flow. Using the heart's pressure equation, I estimated that the stroke volume would drop from 75 to 22\,mL. I did not fully trust the 22\,mL, because I used 110\,mmHg for the arteries, which is the healthy value. A weak heart would pump less blood into the arteries, so the pressure inside them would be lower, which would make it easier for the ventricle to get more blood out, so I expected the real stroke volume to be higher.
+
+I had the right idea: the stroke volume dropped from 75 to 51\,mL, which is higher than my estimate of 22\,mL. The blood pressure also dropped, from 127/75 to 87/52, with the mean falling from 98.6 to 67.3. The cardiac output fell from 5.64 to 3.85\,L/min, the lowest of all three experiments.
+
+This happened because the weaker heart couldn't squeeze as hard, so the pressure in the ventricle only just got above the pressure in the arteries, and less blood got out each beat. With less blood going into the arteries while they still drained through the same small vessels, the blood pressure fell.
+
+My calculation held the arterial pressure fixed at 110\,mmHg, the healthy value, but with a weak heart the pressure in the arteries dropped a lot, so the valve shut at a much lower pressure and the ventricle emptied further, giving 51\,mL instead of 22. I had anticipated this in my prediction, where I expected the lower pressure in the arteries to let more blood out.
+
+\subsection{What the three cases have in common}
+For every single experiment the cardiac output dropped, there was no case where it rose. All my predictions had the same blind spot, I didn't take a very crucial element of my Windkessel model into account, which was how the heart and the arteries would affect each other.
+
+% ------------------------------------------------------------------
+\section{Limitations and future work}
+I only modelled one of the four chambers of the heart, so we cannot see the full effects, only how it affects this one chamber. The blood doesn't come from a full system either, it comes from a fixed pressure of 8\,mmHg. The heart isn't an isolated organ: the body reacts when something is wrong, for example by changing the heart rate, but in my model the heart rate is fixed, so there is more to it all.
+
+The values I used in my model weren't measured from a real person. They were taken from the typical range used in published heart models, like Simaan \emph{et al.}\ \cite{simaan}, and adjusted so the healthy heart came out close to a normal adult, which is about 120/80\,mmHg and 5\,L/min. I only checked that my healthy case was close to these normal values, and I never compared the stiff arteries, narrow vessels, or weak heart results with real patients who have those conditions.
+
+Next I would like to add a device that helps a weak heart pump, called an LVAD, to see if it could bring the weak heart's cardiac output back up. I would also like to close the loop, so the blood that leaves through the small vessels comes back round to fill the heart instead of coming from a fixed 8\,mmHg, which would make my model work more like the real body.
+
+\section{Conclusion}
+In my model, stiff arteries barely changed the systolic pressure, but the diastolic pressure fell, so the pulse pressure widened. Narrow vessels did the most damage to blood pressure, drastically increasing it, while a weak heart made the blood pressure drop. For every single experiment the cardiac output dropped, and every PV loop got narrower than the healthy one, so there was no case where the heart pumped more. The model shows that the heart and the arteries affect each other, so changing one always changes the other too. This means a problem in the vessels can't be understood without the heart, and a problem in the heart can't be understood without the vessels.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\begin{thebibliography}{9}
+\bibitem{westerhof2009} N.~Westerhof, J.-W.~Lankhaar and B.~E.~Westerhof. The arterial Windkessel. \emph{Medical \& Biological Engineering \& Computing}, 47:131--141, 2009.
+\bibitem{suga} H.~Suga, K.~Sagawa and A.~A.~Shoukas. Load independence of the instantaneous pressure--volume ratio of the canine left ventricle and effects of epinephrine and heart rate on the ratio. \emph{Circulation Research}, 32:314--322, 1973.
+\bibitem{simaan} M.~A.~Simaan, A.~Ferreira, S.~Chen, J.~F.~Antaki and D.~G.~Galati. A dynamical state space representation and performance analysis of a feedback-controlled rotary left ventricular assist device. \emph{IEEE Transactions on Control Systems Technology}, 17(1):15--28, 2009.
+\bibitem{scipy} P.~Virtanen \emph{et al.} SciPy 1.0: fundamental algorithms for scientific computing in Python. \emph{Nature Methods}, 17:261--272, 2020.
+\end{thebibliography}
+\end{document}
